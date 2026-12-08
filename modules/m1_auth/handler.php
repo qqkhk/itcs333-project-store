@@ -1,9 +1,6 @@
 <?php
-declare(strict_types=1);
 
-/**
- * ITCS333 Project — m1_auth handler.
- */
+// M1 Auth
 
 $rest = $GLOBALS['__route']['rest'] ?? '';
 $pdo = db();
@@ -12,24 +9,18 @@ if ($rest === '/register' && http_method() === 'POST') {
 
     $data = json_body();
 
-    $username = $data['username'] ?? '';
+    $username = trim($data['username'] ?? '');
     $password = $data['password'] ?? '';
-    $isAdmin = $data['is_admin'] ?? 0;
+    $isAdmin = (int) ($data['is_admin'] ?? 0);
 
     $errors = [];
 
-    if (!is_string($username) || trim($username) === '') {
+    if ($username === '') {
         $errors['username'] = 'required';
-    } elseif (strlen($username) > 50) {
-        $errors['username'] = 'invalid';
     }
 
-    if (!is_string($password) || $password === '') {
+    if ($password === '') {
         $errors['password'] = 'required';
-    }
-
-    if (!is_int($isAdmin) || ($isAdmin !== 0 && $isAdmin !== 1)) {
-        $errors['is_admin'] = 'invalid';
     }
 
     if (!empty($errors)) {
@@ -37,25 +28,24 @@ if ($rest === '/register' && http_method() === 'POST') {
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id FROM users WHERE username = :username'
+        'SELECT id FROM users WHERE username = ?'
     );
-    $stmt->execute(['username' => $username]);
 
-    if ($stmt->fetch() !== false) {
+    $stmt->execute([$username]);
+
+    if ($stmt->fetch()) {
         send_error(409, 'USERNAME_TAKEN');
     }
 
-    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-
     $id = db_insert_and_get_id($pdo, 'users', [
-        'username' => trim($username),
-        'password_hash' => $passwordHash,
+        'username' => $username,
+        'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         'is_admin' => $isAdmin
     ]);
 
     send_json(201, [
         'id' => $id,
-        'username' => trim($username),
+        'username' => $username,
         'is_admin' => $isAdmin
     ]);
 }
@@ -64,26 +54,20 @@ if ($rest === '/login' && http_method() === 'POST') {
 
     $data = json_body();
 
-    $username = $data['username'] ?? '';
+    $username = trim($data['username'] ?? '');
     $password = $data['password'] ?? '';
-
-    if (!is_string($username) || !is_string($password)) {
-        send_error(401, 'INVALID_CREDENTIALS');
-    }
 
     $stmt = $pdo->prepare(
         'SELECT id, username, password_hash, is_admin
          FROM users
-         WHERE username = :username'
+         WHERE username = ?'
     );
-    $stmt->execute(['username' => $username]);
+
+    $stmt->execute([$username]);
 
     $user = $stmt->fetch();
 
-    if (
-        $user === false ||
-        !password_verify($password, $user['password_hash'])
-    ) {
+    if (!$user || !password_verify($password, $user['password_hash'])) {
         send_error(401, 'INVALID_CREDENTIALS');
     }
 
@@ -102,25 +86,11 @@ if ($rest === '/login' && http_method() === 'POST') {
 
 if ($rest === '/logout' && http_method() === 'POST') {
 
-    $_SESSION = [];
-
-    if (ini_get('session.use_cookies')) {
-        $params = session_get_cookie_params();
-
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $params['path'],
-            $params['domain'],
-            $params['secure'],
-            $params['httponly']
-        );
-    }
-
     session_destroy();
 
-    send_json(200, ['ok' => true]);
+    send_json(200, [
+        'ok' => true
+    ]);
 }
 
 if ($rest === '/me' && http_method() === 'GET') {
@@ -132,15 +102,16 @@ if ($rest === '/me' && http_method() === 'GET') {
     $stmt = $pdo->prepare(
         'SELECT id, username, is_admin
          FROM users
-         WHERE id = :id'
+         WHERE id = ?'
     );
+
     $stmt->execute([
-        'id' => (int) $_SESSION['user_id']
+        $_SESSION['user_id']
     ]);
 
     $user = $stmt->fetch();
 
-    if ($user === false) {
+    if (!$user) {
         send_error(401, 'AUTH_REQUIRED');
     }
 
