@@ -2,21 +2,17 @@
 declare(strict_types=1);
 
 /**
- * ITCS333 Project starter — m5_admin handler (module under construction).
- * Implement the endpoints in contracts/ for your module.
- * The routing context is in $GLOBALS['__route'] ('area', 'rest', 'uri').
- * Use db() from src/db.php and the helpers in src/http.php.
+ * ITCS333 Project starter — m5_admin handler.
+ * Implements /api/admin/products (POST, PUT, DELETE) and /api/admin/reports/sales (GET).
+ * Uses $GLOBALS['__route'], db() from src/db.php, and helpers from src/http.php.
  */
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
-
-// TODO: implement your module's endpoints here (see contracts/).
-
-$method = http_method();
-$cleanRest = trim($rest, '/');
+$method = strtoupper(http_method());
+$cleanRest = trim((string) ($GLOBALS['__route']['rest'] ?? ''), '/');
+$cleanRest = preg_replace('#^(?:api/)?admin/#', '', $cleanRest) ?? $cleanRest;
 $parts = $cleanRest === '' ? [] : explode('/', $cleanRest);
 
-// 1. Verify authenticated admin user (is_admin = 1); non-admin gets 403.
+// 1. Verify authenticated admin user (is_admin = 1); non-admin or guest gets 403.
 $adminId = admin_current_user_id();
 if ($adminId === null) {
     send_error(403, 'FORBIDDEN');
@@ -24,28 +20,36 @@ if ($adminId === null) {
 
 $pdo = db();
 
-// 2. Route requests to the matching admin handler function.
-if (count($parts) === 2 && $parts[0] === 'products' && $method === 'POST') {
+// 2. Route requests cleanly regardless of whether $parts starts with 'products' or 'admin/products'.
+$isProductsRoot = ($parts === ['products']) || (count($parts) === 2 && $parts[0] === 'admin' && $parts[1] === 'products');
+$isProductItem  = (count($parts) === 2 && $parts[0] === 'products')
+    || (count($parts) === 3 && $parts[0] === 'admin' && $parts[1] === 'products');
+$isSalesReport  = ($parts === ['reports', 'sales'])
+    || (count($parts) === 3 && $parts[0] === 'admin' && $parts[1] === 'reports' && $parts[2] === 'sales');
+
+if ($isProductsRoot && $method === 'POST') {
     admin_create_product($pdo, $adminId);
 }
 
-if (count($parts) === 3 && $parts[0] === 'products' && $method === 'PUT') {
-    $id = param_id($parts[2]);
+if ($isProductItem && ($method === 'PUT' || $method === 'PATCH')) {
+    $rawId = $parts[count($parts) - 1] ?? null;
+    $id = param_id(is_string($rawId) ? $rawId : null);
     if ($id === null) {
         send_error(404, 'NOT_FOUND');
     }
     admin_update_product($pdo, $adminId, $id);
 }
 
-if (count($parts) === 3 && $parts[0] === 'products' && $method === 'DELETE') {
-    $id = param_id($parts[2]);
+if ($isProductItem && $method === 'DELETE') {
+    $rawId = $parts[count($parts) - 1] ?? null;
+    $id = param_id(is_string($rawId) ? $rawId : null);
     if ($id === null) {
         send_error(404, 'NOT_FOUND');
     }
     admin_delete_product($pdo, $adminId, $id);
 }
 
-if (count($parts) === 2 && $parts[0] === 'reports' && $parts[1] === 'sales' && $method === 'GET') {
+if ($isSalesReport && $method === 'GET') {
     admin_sales_report($pdo);
 }
 
