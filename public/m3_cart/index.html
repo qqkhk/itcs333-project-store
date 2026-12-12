@@ -1,84 +1,111 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Shopping Cart</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping Cart | Campus Marketplace</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      color: #203043;
+      max-width: 940px;
+      margin: auto;
+      padding: 18px;
+    }
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-        }
+    nav, form, .summary, .actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
+    nav { gap: 18px; padding-bottom: 14px; border-bottom: 2px solid #1a4f8a; }
+    a, h1 { color: #1a4f8a; }
+    h2 { font-size: 1.2rem; margin-top: 28px; }
+    form { align-items: end; }
+    label { display: grid; gap: 5px; }
+    .product { flex: 1 1 220px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+    input, select, button, .checkout {
+      font: inherit;
+      padding: 9px;
+      border: 1px solid #9caabb;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    #quantity { width: 100px; }
+    button { cursor: pointer; background: #f1f4f8; color: inherit; }
+    button[type="submit"], .checkout {
+      background: #1a4f8a;
+      color: white;
+      text-decoration: none;
+    }
+    button:disabled { opacity: .6; cursor: default; }
+    button:hover, .checkout:hover { filter: brightness(.91); }
+    .error-banner { display: none; background: #fdecea; color: #922; padding: 12px; }
+    #catalogNotice { color: #754800; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccd4de; padding: 10px; text-align: left; overflow-wrap: anywhere; }
+    th { background: #edf2f7; }
+    .summary { justify-content: flex-end; margin-top: 18px; gap: 18px; }
 
-        th, td {
-            border: 1px solid #ccc;
-            padding: 10px;
-            text-align: center;
-        }
-
-        th {
-            background-color: #eeeeee;
-        }
-
-        button {
-            padding: 8px 12px;
-            cursor: pointer;
-        }
-
-        .error-banner {
-            background-color: #fdecea;
-            color: #b71c1c;
-            padding: 10px;
-            display: none;
-        }
-    </style>
+    @media (max-width: 640px) {
+      .product { flex-basis: 100%; }
+      thead { display: none; }
+      table, tbody, tr { display: block; }
+      tr { margin-bottom: 12px; border: 1px solid #ccd4de; }
+      td { display: flex; justify-content: space-between; gap: 12px; border: none; }
+      td::before { content: attr(data-label); font-weight: bold; }
+    }
+  </style>
 </head>
-
 <body>
+  <nav aria-label="Main">
+    <a href="/index.html">Home</a>
+    <a href="/m2_catalog/index.html">Browse Products</a>
+    <a href="/m1_auth/index.html">Login</a>
+  </nav>
 
+  <main>
     <h1>Shopping Cart</h1>
-
-    <div id="error-banner" class="error-banner"
-         role="alert"></div>
+    <div id="error-banner" class="error-banner" role="alert"></div>
 
     <h2>Add Product</h2>
-
+    <p id="catalogNotice" role="status"></p>
     <form id="cartForm">
-        <label for="productId">Product ID:</label>
-        <input type="number" id="productId" min="1" required>
-
-        <label for="quantity">Quantity:</label>
-        <input type="number" id="quantity" min="1" required>
-
-        <button type="submit">Add to Cart</button>
+      <label class="product">Product
+        <select id="productId" required disabled>
+          <option value="">Loading products...</option>
+        </select>
+      </label>
+      <label>Quantity
+        <input type="number" id="quantity" min="1" step="1" value="1" required>
+      </label>
+      <button type="submit" id="addButton" disabled>Add to Cart</button>
     </form>
 
     <h2>Cart Items</h2>
-
+    <p id="cartStatus" role="status">Loading cart...</p>
     <table id="cartTable">
-        <thead>
-            <tr>
-                <th>Product ID</th>
-                <th>Quantity</th>
-                <th>Unit Price</th>
-                <th>Subtotal</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-
-        <tbody id="cartItems"></tbody>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Quantity</th>
+          <th>Unit Price</th>
+          <th>Subtotal</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="cartItems"></tbody>
     </table>
 
-    <h3>Total: $<span id="total">0.00</span></h3>
+    <div class="summary">
+      <strong aria-live="polite">Total: $<span id="total">--</span></strong>
+      <a class="checkout" href="/m4_orders/index.html">Checkout</a>
+    </div>
+  </main>
 
-    <script src="../app.js"></script>
-    <script src="cart.js"></script>
-
+  <script src="../app.js"></script>
+  <script src="cart.js"></script>
 </body>
 </html>
