@@ -1,0 +1,141 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background-color: #f5f6fa;
+    color: #333;
+}
+
+/* Header */
+header {
+    background-color: #1a4f8a;
+    color: white;
+    padding: 25px 40px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header p {
+    margin-bottom: 15px;
+}
+
+header a {
+    display: inline-block;
+    color: white;
+    text-decoration: none;
+    background-color: #12375f;
+    padding: 9px 18px;
+    border-radius: 5px;
+}
+
+header a:hover {
+    background-color: #0d2948;
+}
+
+/* Main content */
+main {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 20px;
+}
+
+.catalog h2,
+.product-details h2 {
+    margin-bottom: 20px;
+    color: #1a4f8a;
+}
+
+/* Search and category filters */
+.filters {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.filters input,
+.filters select {
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+.filters input {
+    flex: 1;
+}
+
+/* All buttons */
+button {
+    background-color: #1a4f8a;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 15px;
+    font-family: Arial, sans-serif;
+}
+
+button:hover {
+    background-color: #12375f;
+}
+
+/* Products */
+.products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+}
+
+.product-card {
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+
+.product-card h3 {
+    color: #1a4f8a;
+}
+
+.product-card button {
+    margin-top: 10px;
+}
+
+/* Product details */
+.product-details {
+    background-color: white;
+    padding: 25px;
+    margin-top: 30px;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+}
+
+/* Error message */
+.error-banner {
+    display: none;
+    background-color: #fdecea;
+    color: #b71c1c;
+    border: 1px solid #f5c6c0;
+    padding: 12px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+}
+
+/* Mobile screens */
+@media (max-width: 600px) {
+    .filters {
+        flex-direction: column;
+    }
+
+    header {
+        padding: 20px;
+    }
+}
