@@ -8,9 +8,16 @@ const categoryFilter = document.getElementById('category-filter');
 const productDetails = document.getElementById('product-details');
 const detailsContent = document.getElementById('details-content');
 const backButton = document.getElementById('back-button');
+const cartMessage = document.getElementById('cart-message');
+
+// Display messages related to adding products to the cart
+function showCartMessage(message, type) {
+    cartMessage.textContent = message;
+    cartMessage.className = 'cart-message ' + type;
+}
 
 // Load all products or filtered products
-async function loadProducts() {
+async function loadCatalogProducts() {
     productsGrid.innerHTML = '<p>Loading products...</p>';
 
     const search = searchInput.value.trim();
@@ -40,7 +47,8 @@ async function loadProducts() {
     }
 
     if (!response.ok) {
-        productsGrid.innerHTML = '<p>Something went wrong while loading products.</p>';
+        productsGrid.innerHTML =
+            '<p>Something went wrong while loading products.</p>';
         return;
     }
 
@@ -59,11 +67,33 @@ function displayProducts(products) {
     productsGrid.innerHTML = products.map(product => `
         <div class="product-card">
             <h3>${escapeHtml(product.name)}</h3>
+
             <p>Price: $${Number(product.price).toFixed(2)}</p>
             <p>Stock: ${Number(product.stock)}</p>
-            <button class="details-button" data-id="${Number(product.id)}">
+
+            <button
+                class="details-button"
+                data-id="${Number(product.id)}">
                 View Details
             </button>
+
+            <div class="add-to-cart-section">
+                <label>
+                    Quantity:
+                    <input
+                        type="number"
+                        class="quantity-input"
+                        min="1"
+                        value="1"
+                        data-id="${Number(product.id)}">
+                </label>
+
+                <button
+                    class="add-to-cart-button"
+                    data-id="${Number(product.id)}">
+                    Add to Cart
+                </button>
+            </div>
         </div>
     `).join('');
 }
@@ -107,7 +137,8 @@ async function loadProductDetails(id) {
     }
 
     if (!response.ok) {
-        detailsContent.innerHTML = '<p>Unable to load product details.</p>';
+        detailsContent.innerHTML =
+            '<p>Unable to load product details.</p>';
         showProductDetails();
         return;
     }
@@ -125,6 +156,69 @@ async function loadProductDetails(id) {
     showProductDetails();
 }
 
+// Add a product to the cart
+async function addToCart(productId, quantity) {
+    showCartMessage('', '');
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+        showCartMessage('Please enter a valid quantity.', 'error');
+        return;
+    }
+
+    const response = await apiFetch('/api/cart', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            product_id: Number(productId),
+            qty: quantity
+        })
+    });
+
+    if (!response) {
+        showCartMessage(
+            'Unable to connect to the server. Please try again.',
+            'error'
+        );
+        return;
+    }
+
+    if (response.status === 401) {
+        showCartMessage(
+            'Please log in before adding products to your cart.',
+            'error'
+        );
+        return;
+    }
+
+    if (response.status === 201) {
+        showCartMessage(
+            'Product added to cart successfully!',
+            'success'
+        );
+        return;
+    }
+
+    if (response.status === 404) {
+        showCartMessage('Product not found.', 'error');
+        return;
+    }
+
+    if (response.status === 422) {
+        showCartMessage(
+            'Invalid quantity. Please enter a quantity of at least 1.',
+            'error'
+        );
+        return;
+    }
+
+    showCartMessage(
+        'Something went wrong. Please try again.',
+        'error'
+    );
+}
+
 // Show the product details section
 function showProductDetails() {
     document.querySelector('.catalog').hidden = true;
@@ -138,23 +232,38 @@ function backToProducts() {
 }
 
 // Search button
-searchButton.addEventListener('click', loadProducts);
+searchButton.addEventListener('click', loadCatalogProducts);
 
 // Search when pressing Enter
 searchInput.addEventListener('keydown', function(event) {
     if (event.key === 'Enter') {
-        loadProducts();
+        loadCatalogProducts();
     }
 });
 
 // Filter products when category changes
-categoryFilter.addEventListener('change', loadProducts);
+categoryFilter.addEventListener('change', loadCatalogProducts);
 
-// Handle View Details buttons
+// Handle product buttons
 productsGrid.addEventListener('click', function(event) {
+
+    // View product details
     if (event.target.classList.contains('details-button')) {
         const productId = event.target.dataset.id;
         loadProductDetails(productId);
+    }
+
+    // Add product to cart
+    if (event.target.classList.contains('add-to-cart-button')) {
+        const productId = event.target.dataset.id;
+
+        const quantityInput = productsGrid.querySelector(
+            `.quantity-input[data-id="${productId}"]`
+        );
+
+        const quantity = Number(quantityInput.value);
+
+        addToCart(productId, quantity);
     }
 });
 
@@ -164,7 +273,7 @@ backButton.addEventListener('click', backToProducts);
 // Start the catalog
 async function initializeCatalog() {
     await loadCategories();
-    await loadProducts();
+    await loadCatalogProducts();
 }
 
 initializeCatalog();

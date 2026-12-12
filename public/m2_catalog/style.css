@@ -138,4 +138,66 @@ button:hover {
     header {
         padding: 20px;
     }
+
+
+/* Navigation links */
+.main-navigation {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+header .main-navigation a {
+    margin: 0;
+}
+
+/* Quantity input */
+.quantity-input {
+    width: 65px;
+    padding: 8px;
+    margin: 8px 0;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+/* Add to cart section */
+.add-to-cart-section {
+    margin-top: 12px;
+}
+
+.add-to-cart-section label {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.add-to-cart-button {
+    width: 100%;
+}
+
+/* Cart messages */
+.cart-message {
+    display: none;
+    padding: 12px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+}
+
+.cart-message.success {
+    display: block;
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+}
+
+.cart-message.error {
+    display: block;
+    background-color: #fdecea;
+    color: #b71c1c;
+    border: 1px solid #f5c6c0;
+}
+
+
+
 }
