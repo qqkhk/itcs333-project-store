@@ -34,6 +34,7 @@
     <h1>M5 Admin Panel</h1>
     <nav id="nav">
       <a href="../index.html">Storefront</a>
+      <a href="../m1_auth/index.html">Login</a>
       <a href="../m3_cart/index.html">Cart</a>
       <a href="../m4_orders/index.html">Orders</a>
     </nav>
@@ -43,75 +44,77 @@
     <div id="error-banner" class="error-banner" role="alert"></div>
     <div id="status-banner" class="status-banner" role="status"></div>
 
-    <section class="panel">
-      <h2 id="form-title">Create Product</h2>
-      <form id="product-form" class="grid-form">
-        <input type="hidden" id="product-id" value="">
-        <div>
-          <label for="category-id">Category ID</label>
-          <input type="number" id="category-id" min="1" step="1" value="1" required>
-        </div>
-        <div>
-          <label for="product-name">Name</label>
-          <input type="text" id="product-name" placeholder="e.g. Marker" required>
-        </div>
-        <div>
-          <label for="product-price">Price</label>
-          <input type="number" id="product-price" min="0" step="0.01" placeholder="e.g. 1.50" required>
-        </div>
-        <div>
-          <label for="product-stock">Stock</label>
-          <input type="number" id="product-stock" min="0" step="1" placeholder="e.g. 60" required>
-        </div>
-        <div class="actions-cell">
-          <button type="submit" id="save-btn">Save Product</button>
-          <button type="button" id="cancel-edit-btn" class="secondary" style="display:none;">Cancel</button>
-        </div>
-      </form>
-    </section>
+    <div id="admin-content" style="display:none;">
+      <section class="panel">
+        <h2 id="form-title">Create Product</h2>
+        <form id="product-form" class="grid-form">
+          <input type="hidden" id="product-id" value="">
+          <div>
+            <label for="category-id">Category ID</label>
+            <input type="number" id="category-id" min="1" step="1" value="1" required>
+          </div>
+          <div>
+            <label for="product-name">Name</label>
+            <input type="text" id="product-name" placeholder="e.g. Marker" required>
+          </div>
+          <div>
+            <label for="product-price">Price</label>
+            <input type="number" id="product-price" min="0" step="0.01" placeholder="e.g. 1.50" required>
+          </div>
+          <div>
+            <label for="product-stock">Stock</label>
+            <input type="number" id="product-stock" min="0" step="1" placeholder="e.g. 60" required>
+          </div>
+          <div class="actions-cell">
+            <button type="submit" id="save-btn">Save Product</button>
+            <button type="button" id="cancel-edit-btn" class="secondary" style="display:none;">Cancel</button>
+          </div>
+        </form>
+      </section>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2 style="margin:0;">Products</h2>
-        <button type="button" id="load-catalog-btn" class="secondary">Load Catalog</button>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Category ID</th>
-            <th>Name</th>
-            <th>Price</th>
-            <th>Stock</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="products-tbody">
-          <tr><td colspan="6">Click "Load Catalog" or create a product above.</td></tr>
-        </tbody>
-      </table>
-    </section>
+      <section class="panel">
+        <div class="panel-header">
+          <h2 style="margin:0;">Products</h2>
+          <button type="button" id="load-catalog-btn" class="secondary">Load Catalog</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Category ID</th>
+              <th>Name</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="products-tbody">
+            <tr><td colspan="6">Click "Load Catalog" or create a product above.</td></tr>
+          </tbody>
+        </table>
+      </section>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2 style="margin:0;">Sales Report</h2>
-        <button type="button" id="refresh-report-btn">Refresh Sales Report</button>
-      </div>
-      <div id="revenue-summary" class="revenue-box">Total Revenue: $0.00</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Order ID</th>
-            <th>User ID</th>
-            <th>Total</th>
-            <th>Created At</th>
-          </tr>
-        </thead>
-        <tbody id="sales-tbody">
-          <tr><td colspan="4">Click "Refresh Sales Report" to load sales data.</td></tr>
-        </tbody>
-      </table>
-    </section>
+      <section class="panel">
+        <div class="panel-header">
+          <h2 style="margin:0;">Sales Report</h2>
+          <button type="button" id="refresh-report-btn">Refresh Sales Report</button>
+        </div>
+        <div id="revenue-summary" class="revenue-box">Total Revenue: $0.00</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>User ID</th>
+              <th>Total</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody id="sales-tbody">
+            <tr><td colspan="4">Click "Refresh Sales Report" to load sales data.</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
   </main>
 
   <script src="../app.js"></script>

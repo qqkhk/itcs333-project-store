@@ -101,22 +101,45 @@ function admin_log_action(PDO $pdo, int $adminId, string $action): void
 }
 
 /**
+ * Check whether a value represents a strict integer without floats, booleans, or decimals.
+ */
+function admin_parse_strict_int(mixed $value): ?int
+{
+    if (is_bool($value) || $value === null) {
+        return null;
+    }
+
+    if (is_int($value)) {
+        return $value;
+    }
+
+    if (is_string($value)) {
+        $trimmed = trim($value);
+        if ($trimmed !== '' && preg_match('/^-?\d+$/', $trimmed) === 1) {
+            return (int) $trimmed;
+        }
+    }
+
+    return null;
+}
+
+/**
  * Validate product input fields and return validation errors array if invalid.
  */
 function admin_validate_product_input(PDO $pdo, array $data): array
 {
     $fields = [];
 
-    $categoryIdRaw = $data['category_id'] ?? null;
+    $categoryIdInt = admin_parse_strict_int($data['category_id'] ?? null);
     $nameRaw = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
     $priceRaw = $data['price'] ?? null;
-    $stockRaw = $data['stock'] ?? null;
+    $stockInt = admin_parse_strict_int($data['stock'] ?? null);
 
-    if ($categoryIdRaw === null || !is_numeric($categoryIdRaw) || (int) $categoryIdRaw <= 0) {
-        $fields['category_id'] = 'valid category_id is required';
+    if ($categoryIdInt === null || $categoryIdInt <= 0) {
+        $fields['category_id'] = 'valid integer category_id is required';
     } else {
         $catStmt = $pdo->prepare('SELECT id FROM categories WHERE id = :id');
-        $catStmt->execute([':id' => (int) $categoryIdRaw]);
+        $catStmt->execute([':id' => $categoryIdInt]);
         if (!$catStmt->fetch()) {
             $fields['category_id'] = 'category not found';
         }
@@ -126,12 +149,12 @@ function admin_validate_product_input(PDO $pdo, array $data): array
         $fields['name'] = 'required';
     }
 
-    if ($priceRaw === null || !is_numeric($priceRaw) || (float) $priceRaw < 0) {
+    if (is_bool($priceRaw) || $priceRaw === null || !is_numeric($priceRaw) || (float) $priceRaw < 0) {
         $fields['price'] = 'valid price is required';
     }
 
-    if ($stockRaw === null || !is_numeric($stockRaw) || (int) $stockRaw < 0) {
-        $fields['stock'] = 'valid stock is required';
+    if ($stockInt === null || $stockInt < 0) {
+        $fields['stock'] = 'valid non-negative integer stock is required';
     }
 
     return $fields;
@@ -150,10 +173,10 @@ function admin_create_product(PDO $pdo, int $adminId): void
         send_error(422, 'VALIDATION', ['fields' => $fields]);
     }
 
-    $categoryId = (int) $data['category_id'];
+    $categoryId = (int) admin_parse_strict_int($data['category_id']);
     $name = trim((string) $data['name']);
     $price = (float) $data['price'];
-    $stock = (int) $data['stock'];
+    $stock = (int) admin_parse_strict_int($data['stock']);
 
     $newId = db_insert_and_get_id($pdo, 'products', [
         'category_id' => $categoryId,
@@ -200,10 +223,10 @@ function admin_update_product(PDO $pdo, int $adminId, int $id): void
         send_error(422, 'VALIDATION', ['fields' => $fields]);
     }
 
-    $categoryId = (int) $merged['category_id'];
+    $categoryId = (int) admin_parse_strict_int($merged['category_id']);
     $name = trim((string) $merged['name']);
     $price = (float) $merged['price'];
-    $stock = (int) $merged['stock'];
+    $stock = (int) admin_parse_strict_int($merged['stock']);
 
     $updateStmt = $pdo->prepare(
         'UPDATE products SET category_id = :category_id, name = :name, price = :price, stock = :stock WHERE id = :id'
@@ -229,7 +252,7 @@ function admin_update_product(PDO $pdo, int $adminId, int $id): void
 
 /**
  * DELETE /api/admin/products/{id}
- * Delete an existing product and return 200, or 404 if not found.
+ * Delete an existing product and return 200, 404 if not found, or 409 if in use.
  */
 function admin_delete_product(PDO $pdo, int $adminId, int $id): void
 {
@@ -241,8 +264,33 @@ function admin_delete_product(PDO $pdo, int $adminId, int $id): void
         send_error(404, 'NOT_FOUND');
     }
 
-    $deleteStmt = $pdo->prepare('DELETE FROM products WHERE id = :id');
-    $deleteStmt->execute([':id' => $id]);
+    try {
+        $deleteStmt = $pdo->prepare('DELETE FROM products WHERE id = :id');
+        $deleteStmt->execute([':id' => $id]);
+
+        if ($deleteStmt->rowCount() === 0) {
+            send_error(404, 'NOT_FOUND');
+        }
+    } catch (PDOException $e) {
+        $sqlState = (string) $e->getCode();
+        $errorInfoCode = isset($e->errorInfo[0]) ? (string) $e->errorInfo[0] : '';
+        $message = strtolower($e->getMessage());
+
+        $isForeignKeyError = $sqlState === '23000'
+            || $sqlState === '23503'
+            || $errorInfoCode === '23000'
+            || $errorInfoCode === '23503'
+            || str_contains($message, 'foreign key')
+            || str_contains($message, 'constraint failed');
+
+        if ($isForeignKeyError) {
+            send_error(409, 'PRODUCT_IN_USE', [
+                'message' => 'Cannot delete product because it is referenced by existing carts or orders.',
+            ]);
+        }
+
+        throw $e;
+    }
 
     admin_log_action($pdo, $adminId, 'DELETE_PRODUCT #' . $id . ' (' . $existing['name'] . ')');
 

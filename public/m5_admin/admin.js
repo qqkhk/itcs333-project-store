@@ -37,6 +37,61 @@ function formatApiError(status, body) {
   return `Request failed with status ${status}`;
 }
 
+function extractCurrentUser(body) {
+  if (!body || typeof body !== 'object') return null;
+  if (body.user && typeof body.user === 'object') return body.user;
+  if (body.data && typeof body.data === 'object' && body.data.user && typeof body.data.user === 'object') {
+    return body.data.user;
+  }
+  if (body.data && typeof body.data === 'object' && ('is_admin' in body.data || 'id' in body.data)) {
+    return body.data;
+  }
+  if ('is_admin' in body || 'id' in body) {
+    return body;
+  }
+  return null;
+}
+
+function isAdminFlag(val) {
+  return val === true || val === 1 || val === '1';
+}
+
+async function verifyAdminAccess() {
+  const adminContent = document.getElementById('admin-content');
+  if (adminContent) {
+    adminContent.style.display = 'none';
+  }
+
+  const res = await apiFetch('/api/auth/me');
+  if (!res) {
+    showAdminError('Admin access is required. Please log in using the Login link above.');
+    return;
+  }
+
+  let body = null;
+  try {
+    body = await res.json();
+  } catch (e) {
+    showAdminError('Unable to verify session: invalid response from /api/auth/me.');
+    return;
+  }
+
+  if (!res.ok) {
+    showAdminError('Admin access is required. Please log in using the Login link above.');
+    return;
+  }
+
+  const user = extractCurrentUser(body);
+  if (!user || !isAdminFlag(user.is_admin)) {
+    showAdminError('Forbidden: your account does not have administrator privileges.');
+    return;
+  }
+
+  if (adminContent) {
+    adminContent.style.display = 'block';
+  }
+}
+
 function renderProductsTable() {
   const tbody = document.getElementById('products-tbody');
   if (!tbody) return;
@@ -180,11 +235,17 @@ async function deleteProduct(id) {
   try {
     body = await res.json();
   } catch (e) {
-    body = null;
+    showAdminError(`Failed to delete product #${id}: invalid JSON response.`);
+    return;
   }
 
   if (!res.ok) {
     showAdminError(formatApiError(res.status, body));
+    return;
+  }
+
+  if (!body || body.deleted !== true) {
+    showAdminError(`Failed to delete product #${id}: server did not confirm deletion.`);
     return;
   }
 
@@ -262,4 +323,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (reportBtn) {
     reportBtn.addEventListener('click', loadSalesReport);
   }
+
+  verifyAdminAccess();
 });
