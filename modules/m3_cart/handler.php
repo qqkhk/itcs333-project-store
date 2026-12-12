@@ -12,6 +12,33 @@ if (empty($_SESSION['user_id'])) {
 
 $user_id = (int) $_SESSION['user_id'];
 
+// Accept positive integers and decimal digit strings, without truncating input.
+function cartPositiveInt(mixed $value): ?int
+{
+    if (is_int($value)) {
+        return $value > 0 ? $value : null;
+    }
+
+    if (!is_string($value) || !ctype_digit($value)) {
+        return null;
+    }
+
+    // Reject values outside the PHP integer range.
+    $number = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT);
+    return $number === false ? null : $number;
+}
+
+function cartQuantity(array $input): int
+{
+    $qty = cartPositiveInt($input['qty'] ?? null);
+    if ($qty === null) {
+        send_error(422, 'VALIDATION', [
+            'fields' => ['qty' => 'must be >= 1']
+        ]);
+    }
+    return $qty;
+}
+
 function formatCartItem(array $row): array
 {
     $price = (float) $row['price'];
@@ -25,7 +52,7 @@ function formatCartItem(array $row): array
         'subtotal' => round($price * $qty, 2)
     ];
 }
-// Read cart items
+
 switch ($method) {
 
     case 'GET':
@@ -64,7 +91,8 @@ switch ($method) {
         ]);
 
         break;
-        case 'POST':
+
+    case 'POST':
 
         if ($rest !== '') {
             send_error(404, 'NOT_FOUND');
@@ -72,24 +100,15 @@ switch ($method) {
 
         $input = json_body();
 
-        $product_id = param_id(
-            isset($input['product_id'])
-            ? (string) $input['product_id'] : null
-        );
+        $product_id = cartPositiveInt($input['product_id'] ?? null);
 
-        $qty = (int) ($input['qty'] ?? 0);
-
-        if (!$product_id) {
+        if ($product_id === null) {
             send_error(422, 'VALIDATION', [
                 'fields' => ['product_id' => 'required']
             ]);
         }
 
-        if ($qty < 1) {
-            send_error(422, 'VALIDATION', [
-                'fields' => ['qty' => 'must be >= 1']
-            ]);
-        }
+        $qty = cartQuantity($input);
 
         $stmt = $pdo->prepare(
             "SELECT id, price FROM products WHERE id = ?"
@@ -116,7 +135,8 @@ switch ($method) {
         ]));
 
         break;
-        case 'PATCH':
+
+    case 'PATCH':
 
         if (!preg_match('#^/(\d+)$#', $rest, $matches)) {
             send_error(404, 'NOT_FOUND');
@@ -124,14 +144,7 @@ switch ($method) {
 
         $id = (int) $matches[1];
 
-        $input = json_body();
-        $qty = (int) ($input['qty'] ?? 0);
-
-        if ($qty < 1) {
-            send_error(422, 'VALIDATION', [
-                'fields' => ['qty' => 'must be >= 1']
-            ]);
-        }
+        $qty = cartQuantity(json_body());
 
         $stmt = $pdo->prepare(
             "SELECT cart_items.id,
@@ -162,7 +175,8 @@ switch ($method) {
         send_json(200, formatCartItem($item));
 
         break;
-        case 'DELETE':
+
+    case 'DELETE':
 
         if (!preg_match('#^/(\d+)$#', $rest, $matches)) {
             send_error(404, 'NOT_FOUND');
