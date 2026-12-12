@@ -12,4 +12,269 @@ $rest = $GLOBALS['__route']['rest'] ?? '';
 
 // TODO: implement your module's endpoints here (see contracts/).
 
-send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm5_admin', 'rest' => $rest]);
+$method = http_method();
+$cleanRest = trim($rest, '/');
+$parts = $cleanRest === '' ? [] : explode('/', $cleanRest);
+
+// 1. Verify authenticated admin user (is_admin = 1); non-admin gets 403.
+$adminId = admin_current_user_id();
+if ($adminId === null) {
+    send_error(403, 'FORBIDDEN');
+}
+
+$pdo = db();
+
+// 2. Route requests to the matching admin handler function.
+if (count($parts) === 2 && $parts[0] === 'products' && $method === 'POST') {
+    admin_create_product($pdo, $adminId);
+}
+
+if (count($parts) === 3 && $parts[0] === 'products' && $method === 'PUT') {
+    $id = param_id($parts[2]);
+    if ($id === null) {
+        send_error(404, 'NOT_FOUND');
+    }
+    admin_update_product($pdo, $adminId, $id);
+}
+
+if (count($parts) === 3 && $parts[0] === 'products' && $method === 'DELETE') {
+    $id = param_id($parts[2]);
+    if ($id === null) {
+        send_error(404, 'NOT_FOUND');
+    }
+    admin_delete_product($pdo, $adminId, $id);
+}
+
+if (count($parts) === 2 && $parts[0] === 'reports' && $parts[1] === 'sales' && $method === 'GET') {
+    admin_sales_report($pdo);
+}
+
+send_error(404, 'NOT_FOUND');
+
+/**
+ * Get the current logged-in admin user's ID, or null if unauthorized / not admin.
+ */
+function admin_current_user_id(): ?int
+{
+    $userId = null;
+
+    if (isset($_SESSION['user_id']) && is_numeric($_SESSION['user_id'])) {
+        $userId = (int) $_SESSION['user_id'];
+    } elseif (
+        isset($_SESSION['user']) &&
+        is_array($_SESSION['user']) &&
+        isset($_SESSION['user']['id']) &&
+        is_numeric($_SESSION['user']['id'])
+    ) {
+        $userId = (int) $_SESSION['user']['id'];
+    }
+
+    if ($userId === null || $userId <= 0) {
+        return null;
+    }
+
+    $stmt = db()->prepare('SELECT id, is_admin FROM users WHERE id = :id');
+    $stmt->execute([':id' => $userId]);
+    $user = $stmt->fetch();
+
+    if (!$user || (int) $user['is_admin'] !== 1) {
+        return null;
+    }
+
+    return (int) $user['id'];
+}
+
+/**
+ * Log an admin action into admin_log using portable SQL and prepared statements.
+ */
+function admin_log_action(PDO $pdo, int $adminId, string $action): void
+{
+    db_insert_and_get_id($pdo, 'admin_log', [
+        'admin_id'   => $adminId,
+        'action'     => $action,
+        'created_at' => gmdate('c'),
+    ]);
+}
+
+/**
+ * Validate product input fields and return validation errors array if invalid.
+ */
+function admin_validate_product_input(PDO $pdo, array $data): array
+{
+    $fields = [];
+
+    $categoryIdRaw = $data['category_id'] ?? null;
+    $nameRaw = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
+    $priceRaw = $data['price'] ?? null;
+    $stockRaw = $data['stock'] ?? null;
+
+    if ($categoryIdRaw === null || !is_numeric($categoryIdRaw) || (int) $categoryIdRaw <= 0) {
+        $fields['category_id'] = 'valid category_id is required';
+    } else {
+        $catStmt = $pdo->prepare('SELECT id FROM categories WHERE id = :id');
+        $catStmt->execute([':id' => (int) $categoryIdRaw]);
+        if (!$catStmt->fetch()) {
+            $fields['category_id'] = 'category not found';
+        }
+    }
+
+    if ($nameRaw === '') {
+        $fields['name'] = 'required';
+    }
+
+    if ($priceRaw === null || !is_numeric($priceRaw) || (float) $priceRaw < 0) {
+        $fields['price'] = 'valid price is required';
+    }
+
+    if ($stockRaw === null || !is_numeric($stockRaw) || (int) $stockRaw < 0) {
+        $fields['stock'] = 'valid stock is required';
+    }
+
+    return $fields;
+}
+
+/**
+ * POST /api/admin/products
+ * Create a new product and return 201 with the created product object.
+ */
+function admin_create_product(PDO $pdo, int $adminId): void
+{
+    $data = json_body();
+    $fields = admin_validate_product_input($pdo, $data);
+
+    if (!empty($fields)) {
+        send_error(422, 'VALIDATION', ['fields' => $fields]);
+    }
+
+    $categoryId = (int) $data['category_id'];
+    $name = trim((string) $data['name']);
+    $price = (float) $data['price'];
+    $stock = (int) $data['stock'];
+
+    $newId = db_insert_and_get_id($pdo, 'products', [
+        'category_id' => $categoryId,
+        'name'        => $name,
+        'price'       => $price,
+        'stock'       => $stock,
+    ]);
+
+    admin_log_action($pdo, $adminId, 'CREATE_PRODUCT #' . $newId . ' (' . $name . ')');
+
+    send_json(201, [
+        'id'          => $newId,
+        'category_id' => $categoryId,
+        'name'        => $name,
+        'price'       => $price,
+        'stock'       => $stock,
+    ]);
+}
+
+/**
+ * PUT /api/admin/products/{id}
+ * Update an existing product and return 200, or 404 if not found.
+ */
+function admin_update_product(PDO $pdo, int $adminId, int $id): void
+{
+    $findStmt = $pdo->prepare('SELECT id, category_id, name, price, stock FROM products WHERE id = :id');
+    $findStmt->execute([':id' => $id]);
+    $existing = $findStmt->fetch();
+
+    if (!$existing) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    $data = json_body();
+    $merged = [
+        'category_id' => array_key_exists('category_id', $data) ? $data['category_id'] : $existing['category_id'],
+        'name'        => array_key_exists('name', $data) ? $data['name'] : $existing['name'],
+        'price'       => array_key_exists('price', $data) ? $data['price'] : $existing['price'],
+        'stock'       => array_key_exists('stock', $data) ? $data['stock'] : $existing['stock'],
+    ];
+
+    $fields = admin_validate_product_input($pdo, $merged);
+    if (!empty($fields)) {
+        send_error(422, 'VALIDATION', ['fields' => $fields]);
+    }
+
+    $categoryId = (int) $merged['category_id'];
+    $name = trim((string) $merged['name']);
+    $price = (float) $merged['price'];
+    $stock = (int) $merged['stock'];
+
+    $updateStmt = $pdo->prepare(
+        'UPDATE products SET category_id = :category_id, name = :name, price = :price, stock = :stock WHERE id = :id'
+    );
+    $updateStmt->execute([
+        ':category_id' => $categoryId,
+        ':name'        => $name,
+        ':price'       => $price,
+        ':stock'       => $stock,
+        ':id'          => $id,
+    ]);
+
+    admin_log_action($pdo, $adminId, 'UPDATE_PRODUCT #' . $id . ' (' . $name . ')');
+
+    send_json(200, [
+        'id'          => $id,
+        'category_id' => $categoryId,
+        'name'        => $name,
+        'price'       => $price,
+        'stock'       => $stock,
+    ]);
+}
+
+/**
+ * DELETE /api/admin/products/{id}
+ * Delete an existing product and return 200, or 404 if not found.
+ */
+function admin_delete_product(PDO $pdo, int $adminId, int $id): void
+{
+    $findStmt = $pdo->prepare('SELECT id, name FROM products WHERE id = :id');
+    $findStmt->execute([':id' => $id]);
+    $existing = $findStmt->fetch();
+
+    if (!$existing) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    $deleteStmt = $pdo->prepare('DELETE FROM products WHERE id = :id');
+    $deleteStmt->execute([':id' => $id]);
+
+    admin_log_action($pdo, $adminId, 'DELETE_PRODUCT #' . $id . ' (' . $existing['name'] . ')');
+
+    send_json(200, ['deleted' => true]);
+}
+
+/**
+ * GET /api/admin/reports/sales
+ * Read sales rows from v_sales view and return rows + total revenue.
+ */
+function admin_sales_report(PDO $pdo): void
+{
+    $stmt = $pdo->query('SELECT order_id, user_id, total, created_at FROM v_sales ORDER BY order_id ASC');
+    $rows = $stmt->fetchAll();
+
+    $data = [];
+    $revenue = 0.0;
+
+    foreach ($rows as $row) {
+        $orderId = (int) $row['order_id'];
+        $userId = (int) $row['user_id'];
+        $total = (float) $row['total'];
+        $createdAt = (string) $row['created_at'];
+
+        $data[] = [
+            'order_id'   => $orderId,
+            'user_id'    => $userId,
+            'total'      => $total,
+            'created_at' => $createdAt,
+        ];
+
+        $revenue += $total;
+    }
+
+    send_json(200, [
+        'data'    => $data,
+        'revenue' => $revenue,
+    ]);
+}

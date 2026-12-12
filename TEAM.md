@@ -7,7 +7,7 @@
 | 202408727 | Haitham Ahmed AbdelAziz | m2_catalog |
 | 20XXXXXX |  | m3_cart |
 | 20XXXXXX |  | m4_orders |
-| 20XXXXXX |  | m5_admin |
+| 202008213 |  Khalid Jassas Saleh  | m5_admin |
 
 ## Weekly contribution log (optional)
 | Week | Student | What I did (module, files, PRs) |
